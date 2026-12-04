@@ -1,7 +1,7 @@
 ---
 name: write-spec
 description: Graduate a verified finding into the product's feature-centric suite — a new scenario in the feature's own spec, an update to the scenario that already guards it, or nothing — proved against both the broken and the fixed code
-argument-hint: "[what to guard, or an issue number — empty drains the spec queue]"
+argument-hint: "[context: what changed, what to guard, an issue or PR number — empty and I will ask]"
 allowed-tools: Bash, Read, Grep, Glob, Edit, Write, mcp__playwright__*
 pass-arguments: true
 ---
@@ -54,14 +54,39 @@ are mandatory, not background reading.
 
 ## Your input
 
-One of three, in this order:
+**QA run this, not the developer.** QA analyse the change, decide what needs a
+spec, and invoke this skill themselves, usually with context. A developer's PR
+carrying no spec is the normal case and not a mistake, so nothing queues work
+for this skill and nothing nags anyone to run it.
 
-1. **A finding handed over** by `verify-fix`, `pr-qa-review` or
-   `regression-sweep`, with its verdict. This is the normal case.
-2. **`$ARGUMENTS`** describing what to guard, or an issue number.
-3. **Nothing** — then read the working tree diff plus the spec queue at
-   `.themegrill-qa/spec-queue.jsonl`, take the **oldest `pending` record**, and
-   work from that. Say which record you took.
+Take the first of these that applies, and say which one you used:
+
+1. **Context was given** — in `$ARGUMENTS`, or as a finding handed over by
+   `verify-fix`, `pr-qa-review` or `regression-sweep`: a description of what
+   changed or what to guard, an issue or PR number, a verdict. Start straight
+   away; do not ask a question the context already answers.
+2. **No context** — ask once, in the chat, then stop and wait: *what changed or
+   what should the spec guard (a behaviour in the customer's words, an issue or
+   PR number, or "just use the diff")?* One question, not a questionnaire. If the
+   session has no human to answer it (a CI run), go to 3.
+3. **Still no context** — QA answered "use the diff", gave nothing, or nobody can
+   answer. Diff the current branch against its base and write specs for what that
+   diff changes:
+
+   ```bash
+   BASE="$(gh pr view --json baseRefName -q .baseRefName 2>/dev/null \
+     || git symbolic-ref --short refs/remotes/origin/HEAD | sed 's|^origin/||')"
+   git fetch origin "$BASE" -q
+   git diff --stat "origin/$BASE"...HEAD      # what the branch changed
+   git diff "origin/$BASE"...HEAD
+   ```
+
+   Include the working tree too (`git status --short`): QA often have uncommitted
+   edits on top. Name the base you diffed against and the files you worked from, so
+   QA can see what was and was not covered. Group the changed files by
+   **user-visible behaviour** and run Steps 1 to 9 once per behaviour, reporting
+   each. Skip changes with no behaviour to guard — formatting, comments,
+   translations, docs — and list them as skipped, with the reason.
 
 Whichever it is, you do the feature lookup yourself. Do not assume a caller has
 done it, and do not assume a caller wanting a spec means a caller wanting a new
@@ -372,27 +397,27 @@ thing.
 
 ## Step 9 — Leave the change on the current branch, and stop
 
-**Write into the branch the developer is already working on.** Do not create a
-branch, do not switch branches, do not push, do not open a PR.
+**Write into the branch you are already on** — the PR's branch, checked out by
+QA. Do not create a branch, do not switch branches, do not push, do not open a PR.
 
-The spec and the fix it guards belong in the same commit history: a reviewer
-seeing the fix should see the test for it in the same PR, and CI running that PR
-should run that spec against that fix. Splitting them across two branches means
-the spec lands separately, reviewed by someone with no context, and CI on the
-original PR never runs it.
+The spec and the change it guards belong in the same PR: a reviewer seeing the
+change should see the test for it, and `@claudegrill suite` on that PR runs that
+spec against that change. Splitting them across two branches means the spec lands
+separately, reviewed by someone with no context, and the suite on the original PR
+never runs it.
 
 ```bash
-git branch --show-current    # confirm you are on the developer's branch
-git status --short           # the fix, plus your spec change
+git branch --show-current    # confirm you are on the PR's branch
+git status --short           # the change, plus your spec change
 ```
 
-**Do not commit.** The developer commits and pushes, alongside their fix. You
-have just written a test for someone else's change on their branch — they get to
-read it first.
+**Do not commit.** QA read the spec, commit and push it, then comment
+`@claudegrill suite` on the PR. The developer's change is not yours to edit and
+nothing here pushes on QA's behalf.
 
-If a queue record in `.themegrill-qa/spec-queue.jsonl` covers this branch, append
-an updated record marking it `done`. Append, never rewrite. A REUSE outcome marks
-the record `done` too — the finding is guarded, which is what the queue tracks.
+If an old record in `.themegrill-qa/spec-queue.jsonl` covers this branch, append
+an updated record marking it `done`. Append, never rewrite. Nothing writes new
+records any more, so most branches have none.
 
 ---
 

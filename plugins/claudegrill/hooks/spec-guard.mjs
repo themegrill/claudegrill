@@ -2,6 +2,11 @@
 /**
  * Notice when a session changed product source and wrote no spec.
  *
+ * NOT REGISTERED any more. Specs are written by QA, on QA's own decision, so a
+ * developer's session that changes source and writes no spec is the normal case
+ * and must not queue anything. hooks/hooks.json registers no hooks; this script
+ * is kept, working, in case the team wants the nudge back for QA's own sessions.
+ *
  * Runs on `Stop`. The requirement it is built around is **silence**: a hook that
  * talks on every session gets disabled within a week, and then the whole
  * mechanism is gone — including the one time it would have mattered. So it says

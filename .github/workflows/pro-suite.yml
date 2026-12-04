@@ -31,12 +31,14 @@ name: QA suite — pro (reusable)
 #
 #    `issue_comment` has the same hole: it runs with secrets against whatever
 #    the PR contains. So the comment path below refuses a PR from a fork
-#    outright, and a fork re-runs through `pull_request` (close and reopen).
+#    outright. There is no other route now: a `pull_request` event is skipped,
+#    so a fork PR is simply not run by this workflow.
 #
-# 4. It runs when a PR opens, then ON REQUEST: `@claudegrill suite` on the PR,
-#    from an owner, member or collaborator — the same command as the free
-#    suite.yml. The shipped caller drops `synchronize`, so a push spends no
-#    metered minutes. A comment payload has no head SHA and no base branch, and
+# 4. It runs ON REQUEST ONLY: `@claudegrill suite` on the PR, from an owner,
+#    member or collaborator — the same command as the free suite.yml, after QA
+#    have written and pushed the specs. A `pull_request` event is skipped by
+#    `gate`'s own `if`, so opening or pushing to a PR spends no metered
+#    minutes. A comment payload has no head SHA and no base branch, and
 #    checkout left alone would test the default branch, so `gate` resolves the
 #    PR once and nothing downstream reads github.event.pull_request.
 #
@@ -115,14 +117,23 @@ on:
         default: "main"
       skip_branch_prefix:
         description: >
-          A pull request from a branch starting with this is not gated or run.
-          The default is the bot PR that syncs files from the free repo into a
-          pro repo: the code was already checked on the free PR, and a bot cannot
-          add the spec the gate asks for. Empty turns the skip off. A person can
-          still ask for a run on such a PR with `@claudegrill suite`.
+          No longer used: a pull_request event never starts a run, so there is
+          nothing left to skip. Kept so a caller that still passes it does not
+          fail on an unknown input. A person can ask for a run on any PR,
+          including a repo-sync one, with `@claudegrill suite`.
         required: false
         type: string
         default: "repo-sync/"
+      require_spec:
+        description: >
+          Refuse a pull request that changes product source and adds no spec.
+          Off by default: specs are written by QA, who analyse the change and
+          run /claudegrill:write-spec themselves, so a developer's PR carrying
+          no spec is the normal case and not a mistake. A changed spec is still
+          checked for selectability whatever this says.
+        required: false
+        type: boolean
+        default: false
       node_version:
         required: false
         type: string
@@ -223,20 +234,13 @@ jobs:
     # The comment gate, identical to suite.yml's. When it is false, `run`
     # skips because it needs this job, and `answer` skips by testing for it.
     #
-    # The `pull_request` clause is a cost backstop, not a courtesy check — see
-    # the long comment on suite.yml's `suite` job for the incident that made it
-    # necessary. `qa-pro.yml` is a per-repo caller with no central version lock,
-    # and one already drifted to include `synchronize`: 15+ full pro-suite runs
-    # in two days on one release PR, ~$5.4/day in billed Actions minutes, from
-    # a single re-added trigger type. Allow-listing here means that drift costs
-    # one skipped `gate` job — $0 — regardless of what any caller's own `on:`
-    # block says, because `run` needs `gate` and inherits the skip.
+    # A `pull_request` event never starts a run — see the comment on suite.yml's
+    # `suite` job, including the incident that made this a central rule rather
+    # than a caller's. `qa-pro.yml` is a per-repo caller with no central version
+    # lock, so a caller still listing `pull_request` triggers costs one skipped
+    # `gate` job — $0 — because `run` needs `gate` and inherits the skip.
     if: >-
-      (github.event_name != 'pull_request' || (
-       (contains(fromJSON('["opened","reopened","ready_for_review"]'), github.event.action) ||
-        (github.event.action == 'labeled' && github.event.label.name == 'qa-waived')) &&
-       (inputs.skip_branch_prefix == '' ||
-        !startsWith(github.event.pull_request.head.ref, inputs.skip_branch_prefix)))) &&
+      github.event_name != 'pull_request' &&
       (github.event_name != 'issue_comment' || (
       github.event.issue.pull_request != null &&
       startsWith(github.event.comment.body, '@claudegrill suite') &&
@@ -329,6 +333,8 @@ jobs:
         id: specgate
         if: steps.pr.outputs.number != ''
         working-directory: pro
+        env:
+          REQUIRE_SPEC: ${{ inputs.require_spec }}
         run: |
           set -o pipefail
 
@@ -346,7 +352,7 @@ jobs:
           SRC="$(printf '%s\n' "$FILES" | grep -E '\.(php|js|jsx|ts|tsx|scss|css)$' | grep -vE "^($SPEC_DIR/|tests?/)" || true)"
           SPECS="$(printf '%s\n' "$FILES" | grep -E "^$SPEC_DIR/|\.spec\.[cm]?[jt]sx?$" || true)"
 
-          if [ -n "$SRC" ] && [ -z "$SPECS" ]; then
+          if [ "$REQUIRE_SPEC" = "true" ] && [ -n "$SRC" ] && [ -z "$SPECS" ]; then
             echo "required=true" >> "$GITHUB_OUTPUT"
             printf '%s\n' "$SRC" > ../spec-gate-src.txt
           else

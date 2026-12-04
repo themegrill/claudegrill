@@ -58,7 +58,7 @@ plugins/claudegrill/   the installable plugin — everything the skills need
     tgqa-probe.php       reports what the booted site ACTUALLY believes
   hooks/
     hooks.json           Stop hook registration
-    spec-guard.mjs       notices source changed with no spec; queues it
+    spec-guard.mjs       UNREGISTERED: used to queue a spec on every unspecced change
   blueprints/            seeded WordPress state for theme / plugin testing
 packages/core/           shared spec helpers — the suite layer
 knowledge/               templates and starter knowledge files
@@ -118,8 +118,8 @@ These are load-bearing. Changing one is a design decision, not a refactor.
    human passes `--file-tickets`, capped at five, labelled `needs-triage` and
    never assigned, milestoned or put on a board. Only the aggregate job holds
    `issues: write`; the shards hold nothing. Nothing in this repo runs on a
-   schedule at all: QA is a local `verify-fix` plus the e2e suite on the PR, and
-   there is no cron and no core-release watcher.
+   schedule at all: QA write the specs and ask for the suite with
+   `@claudegrill suite`, and there is no cron and no core-release watcher.
 
    **The tracker is GitHub Issues, in each product's own repo.** ThemeGrill moved
    off Jira, so `file-issue.mjs` is the single filing path and no skill carries an
@@ -936,6 +936,19 @@ decision in the suite layer.
 
 **Not verified**
 
+- **The comment-only, QA-led flow.** Developers write no specs; QA run `write-spec`
+  and ask for the suite with `@claudegrill suite`. Changed together: both
+  reusable workflows skip every `pull_request` event in the job `if`, a new
+  `require_spec` input (default false) turns the no-spec refusal off, the caller
+  templates drop `pull_request`, `write-spec` takes context -> asks -> diffs
+  against the base, `verify-fix` and `write-fix` stop invoking `write-spec`, and
+  the `spec-guard` Stop hook is unregistered. Only parsing and the
+  `check-workflow` fixtures were exercised. No live run has happened, so three
+  things are assumptions: that the job `if` skips a `pull_request` event as
+  intended, that `write-spec`'s ask-then-fallback behaves as written, and that
+  `claude plugin` loads a `hooks.json` with an empty `hooks` object (validate
+  passed). Callers pinned to an older claudegrill ref keep the old behaviour
+  until bumped.
 - **`@claudegrill suite` — the comment trigger on `suite.yml` and
   `pro-suite.yml`.** Both shipped callers dropped `synchronize` to stop a full
   boot per push, so both suites now run when a PR opens and again on that one
@@ -1221,9 +1234,12 @@ What remains of the first is proving its gate against a real fix (task 4):
 the mechanism existing and the mechanism working are different claims.
 
 **Deliberately dropped:** inverting the PR default so the agent reviews only
-HIGH-risk diffs. The team decided to remove AI from the PR path entirely — the
-developer runs the scoped suite locally, commits the spec on their own branch,
-and CI runs the full `@fresh` tier with no API key. `pr-qa.yml` and
+HIGH-risk diffs. The team decided to remove AI from the PR path entirely, and
+later that developers write no specs: QA analyse the change, run `write-spec`
+with context (or let it ask, or fall back to the branch's diff against its base),
+push the specs to the PR and comment `@claudegrill suite`. That comment is the
+only thing that starts CI, with no API key. The release lead runs the whole
+product with `pnpm test:e2e`. `pr-qa.yml` and
 `pr-command.yml` stay in the repo, unused, for a product whose suite is still
 too thin to trust.
 

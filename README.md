@@ -75,9 +75,11 @@ The caller must be on the product's default branch first: GitHub reads
 caller in the same repo, because its gate matches any `@claudegrill`, so one
 comment would start both.
 
-The agent tiers are off. The team removed AI from the PR path deliberately: the
-developer runs the scoped suite locally, commits the spec on their own branch,
-and CI runs the full `@fresh` tier with no key. `pr-qa.yml` and `pr-command.yml`
+The agent tiers are off. The team removed AI from the PR path deliberately:
+developers write no specs. QA analyse the change, run `/claudegrill:write-spec`
+themselves, push the specs to the PR, and comment `@claudegrill suite`, which is
+the only thing that starts CI. The release lead tests the whole product with
+`pnpm test:e2e`. `pr-qa.yml` and `pr-command.yml`
 stay in the repo, unused, for a product whose suite is still too thin to trust.
 
 The pro workflow runs three modes, and the third is the one nothing else can do:
@@ -100,7 +102,7 @@ claudegrill/                     ← this repo is also the plugin marketplace
 │   ├── scripts/                   Node helpers, zero dependencies
 │   ├── templates/                 CI workflows `setup` writes into a product
 │   ├── mu-plugins/                QA-only, mounted into the test site, never shipped
-│   ├── hooks/                     the spec-guard Stop hook
+│   ├── hooks/                     no hooks registered (spec-guard is kept, unregistered)
 │   └── blueprints/                seeded WordPress for theme / plugin testing
 ├── packages/core/                 shared spec helpers
 ├── knowledge/                     starter knowledge files and the template

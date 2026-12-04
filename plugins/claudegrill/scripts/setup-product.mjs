@@ -628,37 +628,32 @@ function checkWorkflow() {
     .filter((l) => !/^\s*#/.test(l))
     .join("\n");
 
-  // The design: opened/reopened/ready_for_review on pull_request, then only
-  // `@claudegrill suite` on request. Anything else in `types` costs metered
-  // minutes on every matching event a push produces. `labeled` is the one
-  // addition: it fires on EVERY label, but the reusable workflows' job `if`
-  // lets only `qa-waived` through, so any other label is a skipped job — $0 —
-  // and that one label is how a refusal gets waived without a push.
-  const ALLOWED_PR_TYPES = ["opened", "reopened", "ready_for_review", "labeled"];
-  const m = code.match(/pull_request:\s*\n(?:[^\n]*\n)*?\s*types:\s*\[([^\]]*)\]/);
-  if (!m) {
-    findings.push({
-      severity: "warning",
-      message: "no `pull_request: types: [...]` line found — could not verify the trigger at all",
-    });
-  } else {
-    const types = m[1]
-      .split(",")
-      .map((s) => s.trim().replace(/^["']|["']$/g, ""))
-      .filter(Boolean);
-    const extra = types.filter((t) => !ALLOWED_PR_TYPES.includes(t));
-    if (extra.includes("synchronize")) {
+  // The design: no `pull_request` trigger at all. QA write the specs and ask
+  // for a run with `@claudegrill suite`, and the reusable workflows skip every
+  // `pull_request` event for free. A caller that still lists the trigger is
+  // harmless against an up-to-date workflow and only shows a skipped check on
+  // every PR — but `synchronize` is still an error, because a caller pinned to
+  // an older claudegrill would still run the whole suite on every push.
+  const hasPullRequest = /(^|\n)\s*pull_request:/.test(code);
+  if (hasPullRequest) {
+    const m = code.match(/pull_request:\s*\n(?:[^\n]*\n)*?\s*types:\s*\[([^\]]*)\]/);
+    const types = m
+      ? m[1].split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean)
+      : [];
+    if (types.includes("synchronize")) {
       findings.push({
         severity: "error",
         message:
           "`synchronize` is in `pull_request.types` — every push to an open PR will re-run the " +
-          "full suite and spend metered runner minutes. Remove it; a push is meant to spend " +
-          "nothing, and `@claudegrill suite` is the way to re-run on demand.",
+          "full suite and spend metered runner minutes. Remove the whole `pull_request` trigger; " +
+          "`@claudegrill suite` is the way to run it.",
       });
-    } else if (extra.length) {
+    } else {
       findings.push({
         severity: "warning",
-        message: `pull_request type(s) not in the canonical template: ${extra.join(", ")} — confirm this is deliberate`,
+        message:
+          "a `pull_request` trigger is present but no longer used — the suite runs only on " +
+          "`@claudegrill suite`, so this just adds a skipped check to every PR. Remove it.",
       });
     }
   }
