@@ -78,7 +78,7 @@ comment would start both.
 The agent tiers are off. The team removed AI from the PR path deliberately:
 developers write no specs. QA analyse the change, run `/claudegrill:write-spec`
 themselves, push the specs to the PR, and comment `@claudegrill suite`, which is
-the only thing that starts CI. The release lead tests the whole product with
+the only thing that starts CI on a PR (a manual dispatch also works). The release lead tests the whole product with
 `pnpm test:e2e`. `pr-qa.yml` and `pr-command.yml`
 stay in the repo, unused, for a product whose suite is still too thin to trust.
 

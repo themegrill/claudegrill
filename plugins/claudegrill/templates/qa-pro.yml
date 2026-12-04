@@ -16,9 +16,10 @@
 #   `GITHUB_TOKEN` only ever reaches the repository it runs in, and no
 #   `permissions:` block changes that.
 #
-# It runs ONLY ON REQUEST, after QA have written and pushed the specs. Opening a
-# PR, or pushing to one, starts nothing. To run it against the PR's current
-# head, comment:
+# It runs ON REQUEST, after QA have written and pushed the specs. Opening a PR,
+# or pushing to one, starts nothing. A manual run (workflow_dispatch) is the one
+# other way in, and is deliberately not gated on a comment. To run it against the
+# PR's current head, comment:
 #
 #     @claudegrill suite
 #

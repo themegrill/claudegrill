@@ -1238,7 +1238,7 @@ HIGH-risk diffs. The team decided to remove AI from the PR path entirely, and
 later that developers write no specs: QA analyse the change, run `write-spec`
 with context (or let it ask, or fall back to the branch's diff against its base),
 push the specs to the PR and comment `@claudegrill suite`. That comment is the
-only thing that starts CI, with no API key. The release lead runs the whole
+only thing that starts CI on a PR, with no API key. The release lead runs the whole
 product with `pnpm test:e2e`. `pr-qa.yml` and
 `pr-command.yml` stay in the repo, unused, for a product whose suite is still
 too thin to trust.

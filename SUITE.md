@@ -212,8 +212,8 @@ PR.
 **QA write specs; developers do not.** QA analyse a change, run
 `/claudegrill:write-spec` with context (or let it ask, or fall back to the
 branch's diff against its base), push the specs to the PR where they are needed,
-and comment `@claudegrill suite`. That comment is the **only** thing that starts
-the suite in CI: opening, reopening or pushing to a PR starts nothing, because
+and comment `@claudegrill suite`. That comment is the only thing that starts
+the suite on a PR (a manual dispatch runs it too, ungated): opening, reopening or pushing to a PR starts nothing, because
 `suite.yml` and `pro-suite.yml` skip every `pull_request` event in the job's own
 `if`, whatever a caller's `on:` says. The release lead tests the whole product
 against the written specs locally with `pnpm test:e2e`.

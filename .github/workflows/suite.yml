@@ -3,7 +3,7 @@ name: QA suite (reusable)
 # The AI-free tier. THIS WORKFLOW NEEDS NO ANTHROPIC_API_KEY and spends nothing
 # but runner minutes — which is the whole point of it.
 #
-# It runs ON REQUEST ONLY. Specs are written by QA, not by the developer: QA
+# It runs ON REQUEST. Specs are written by QA, not by the developer: QA
 # analyse the change, run /claudegrill:write-spec themselves, push the specs to
 # the PR where they are needed, and comment:
 #
@@ -11,8 +11,10 @@ name: QA suite (reusable)
 #                        is resolved with `gh pr view`, because a comment
 #                        payload carries neither the head SHA nor the base
 #
-# Opening, reopening or pushing to a PR starts nothing: a `pull_request` event is
-# skipped by the job's own `if`, whatever the caller's `on:` says. Testing the
+# A manual dispatch is the one other way in; it asks for everything, so it is
+# deliberately not gated on the comment. Opening, reopening or pushing to a PR
+# starts nothing: a `pull_request` event is skipped by the job's own `if`,
+# whatever the caller's `on:` says. Testing the
 # whole product against the written specs is the release lead's job, locally,
 # with `pnpm test:e2e`.
 #

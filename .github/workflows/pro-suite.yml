@@ -34,9 +34,10 @@ name: QA suite — pro (reusable)
 #    outright. There is no other route now: a `pull_request` event is skipped,
 #    so a fork PR is simply not run by this workflow.
 #
-# 4. It runs ON REQUEST ONLY: `@claudegrill suite` on the PR, from an owner,
+# 4. It runs ON REQUEST: `@claudegrill suite` on the PR, from an owner,
 #    member or collaborator — the same command as the free suite.yml, after QA
-#    have written and pushed the specs. A `pull_request` event is skipped by
+#    have written and pushed the specs, or by hand with `workflow_dispatch`, which
+#    is deliberately not gated on the comment. A `pull_request` event is skipped by
 #    `gate`'s own `if`, so opening or pushing to a PR spends no metered
 #    minutes. A comment payload has no head SHA and no base branch, and
 #    checkout left alone would test the default branch, so `gate` resolves the

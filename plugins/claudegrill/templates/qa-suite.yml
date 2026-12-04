@@ -7,8 +7,8 @@
 # change, run /claudegrill:write-spec themselves (giving it context), and push
 # the specs to the PR where they are needed. The developer writes none.
 #
-# It runs ONLY ON REQUEST. Opening a PR, or pushing to one, starts nothing. Once
-# the specs are pushed, comment on the PR:
+# It runs ON REQUEST, or by hand with workflow_dispatch. Opening a PR, or pushing
+# to one, starts nothing. Once the specs are pushed, comment on the PR:
 #
 #     @claudegrill suite
 #
