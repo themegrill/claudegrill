@@ -3,16 +3,18 @@ name: QA suite (reusable)
 # The AI-free tier. THIS WORKFLOW NEEDS NO ANTHROPIC_API_KEY and spends nothing
 # but runner minutes — which is the whole point of it.
 #
-# The caller decides which events reach it, and it behaves the same for both:
+# It runs ON REQUEST ONLY. Specs are written by QA, not by the developer: QA
+# analyse the change, run /claudegrill:write-spec themselves, push the specs to
+# the PR where they are needed, and comment:
 #
-#   pull_request   the payload names the PR, its head and its base
-#   issue_comment  `@claudegrill suite` on a PR, from an owner, member or
-#                  collaborator. The PR is resolved with `gh pr view`, because
-#                  a comment payload carries neither the head SHA nor the base
+#   @claudegrill suite   on a PR, from an owner, member or collaborator. The PR
+#                        is resolved with `gh pr view`, because a comment
+#                        payload carries neither the head SHA nor the base
 #
-# The shipped caller drops `synchronize`, so a push does NOT re-run the suite:
-# on a busy PR that was a full boot per push, most of them superseded before
-# anyone read the result. It runs when the PR opens, then on request.
+# Opening, reopening or pushing to a PR starts nothing: a `pull_request` event is
+# skipped by the job's own `if`, whatever the caller's `on:` says. Testing the
+# whole product against the written specs is the release lead's job, locally,
+# with `pnpm test:e2e`.
 #
 # A caller that does that must NOT make this a required status check. A
 # comment-triggered run is attached to the default branch, not to the PR's head
@@ -26,11 +28,11 @@ name: QA suite (reusable)
 # content imported, which a disposable runner site does not have, so running one
 # would fail for reasons that have nothing to do with the pull request.
 #
-# A PR that changes product source with no regression spec is refused before
-# any of that: no Composer, no pnpm, no Chromium, no WordPress boot. See
-# "Require a regression spec before spending runner minutes" below — it used
-# to be a same-cost end-of-run nudge, and the team decided that finding out
-# for free up front beats finding out at the end, after paying for a boot.
+# With `require_spec: true` a PR that changes product source with no regression
+# spec is refused before any of that: no Composer, no pnpm, no Chromium, no
+# WordPress boot. See "Require a regression spec before spending runner minutes"
+# below. It is OFF by default, because QA now decides what needs a spec and a
+# developer's PR carrying none is the normal case.
 
 on:
   workflow_call:
@@ -58,14 +60,23 @@ on:
         default: "main"
       skip_branch_prefix:
         description: >
-          A pull request from a branch starting with this is not gated or run.
-          The default is the bot PR that syncs files from the free repo into a
-          pro repo: the code was already checked on the free PR, and a bot cannot
-          add the spec the gate asks for. Empty turns the skip off. A person can
-          still ask for a run on such a PR with `@claudegrill suite`.
+          No longer used: a pull_request event never starts a run, so there is
+          nothing left to skip. Kept so a caller that still passes it does not
+          fail on an unknown input. A person can ask for a run on any PR,
+          including a repo-sync one, with `@claudegrill suite`.
         required: false
         type: string
         default: "repo-sync/"
+      require_spec:
+        description: >
+          Refuse a pull request that changes product source and adds no spec.
+          Off by default: specs are written by QA, who analyse the change and
+          run /claudegrill:write-spec themselves, so a developer's PR carrying
+          no spec is the normal case and not a mistake. A changed spec is still
+          checked for selectability whatever this says.
+        required: false
+        type: boolean
+        default: false
       node_version:
         required: false
         type: string
@@ -150,24 +161,19 @@ jobs:
     # public PR; without the last clause anyone could spend runner minutes in a
     # loop. The caller filters on the command too, but this is the gate.
     #
-    # The `pull_request` clause is a cost backstop, not a courtesy check. The
-    # design is "opened/reopened/ready_for_review, then on request" — a caller's
-    # own `on.pull_request.types` is SUPPOSED to leave `synchronize` out, so a
-    # push spends nothing. That is enforced by a file copied into every product
-    # repo individually, with no central version lock, and it already drifted
-    # once: a caller that re-added `synchronize` re-ran the full suite on every
-    # push to one release PR — 15+ full runs in two days, ~$5.4/day in billed
-    # Actions minutes, caught only when it showed up on the org bill. Allow-list
-    # here means that drift, in THIS repo or any future one, costs one skipped
-    # job — $0, no runner started — instead of a full run, even if the caller's
-    # own trigger is wrong. Fix the caller too (`check-workflow` below finds
-    # this without waiting for a bill), but do not rely on it alone.
+    # A `pull_request` event never starts a run. QA push the specs and then ask
+    # with `@claudegrill suite`, so opening, reopening or pushing to a PR spends
+    # nothing.
+    #
+    # That is enforced HERE and not only in the caller, because the caller is a
+    # file copied into every product repo with no central version lock, and it
+    # has drifted before: one that re-added `synchronize` re-ran the full suite
+    # on every push to a release PR — 15+ full runs in two days, ~$5.4/day,
+    # caught only on the org bill. A caller that still lists `pull_request`
+    # triggers now costs one skipped job — $0, no runner started — whatever its
+    # own `on:` says. `check-workflow` below still finds the drift.
     if: >-
-      (github.event_name != 'pull_request' || (
-       (contains(fromJSON('["opened","reopened","ready_for_review"]'), github.event.action) ||
-        (github.event.action == 'labeled' && github.event.label.name == 'qa-waived')) &&
-       (inputs.skip_branch_prefix == '' ||
-        !startsWith(github.event.pull_request.head.ref, inputs.skip_branch_prefix)))) &&
+      github.event_name != 'pull_request' &&
       (github.event_name != 'issue_comment' || (
       github.event.issue.pull_request != null &&
       startsWith(github.event.comment.body, '@claudegrill suite') &&
@@ -289,6 +295,8 @@ jobs:
         id: specgate
         if: steps.pr.outputs.number != ''
         working-directory: product
+        env:
+          REQUIRE_SPEC: ${{ inputs.require_spec }}
         run: |
           set -o pipefail
 
@@ -307,7 +315,7 @@ jobs:
           SRC="$(printf '%s\n' "$FILES" | grep -E '\.(php|js|jsx|ts|tsx|scss|css)$' | grep -vE "^($SPEC_DIR/|tests?/)" || true)"
           SPECS="$(printf '%s\n' "$FILES" | grep -E "^$SPEC_DIR/|\.spec\.[cm]?[jt]sx?$" || true)"
 
-          if [ -n "$SRC" ] && [ -z "$SPECS" ]; then
+          if [ "$REQUIRE_SPEC" = "true" ] && [ -n "$SRC" ] && [ -z "$SPECS" ]; then
             echo "required=true" >> "$GITHUB_OUTPUT"
             printf '%s\n' "$SRC" > ../spec-gate-src.txt
           else

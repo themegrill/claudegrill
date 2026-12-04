@@ -16,8 +16,9 @@
 #   `GITHUB_TOKEN` only ever reaches the repository it runs in, and no
 #   `permissions:` block changes that.
 #
-# It runs once when a PR opens, and after that ON REQUEST. Pushing a commit does
-# NOT re-run it. To run it against the PR's current head, comment:
+# It runs ONLY ON REQUEST, after QA have written and pushed the specs. Opening a
+# PR, or pushing to one, starts nothing. To run it against the PR's current
+# head, comment:
 #
 #     @claudegrill suite
 #
@@ -30,44 +31,22 @@
 # not make it a required check: a comment-triggered run is not attached to the
 # PR's head commit, so after a push the check would wait forever.
 #
-# `pull_request`, never `pull_request_target`. The latter runs with secrets
-# available against fork-supplied code. Forks get no secrets here; the licensed
-# jobs skip cleanly and `unlicensed` still runs, which is the correct trade.
-# `issue_comment` DOES carry secrets, which is why the reusable workflow refuses
-# a comment on a fork PR; close and reopen that PR instead.
+# Never `pull_request_target`: it runs with secrets available against
+# fork-supplied code. `issue_comment` DOES carry secrets, which is why the
+# reusable workflow refuses a comment on a fork PR outright.
 
 name: QA — pro
 
 on:
-  pull_request:
-    # No `synchronize`: a push spends no metered minutes. The path filter below
-    # applies to this event only — a comment is an explicit request, and runs.
-    # `labeled` is here for the `qa-waived` label only; the reusable workflow
-    # skips every other label for free.
-    types: [opened, reopened, ready_for_review, labeled]
-    paths:
-      # Private-repo minutes are metered, so a README change must not spend any.
-      - "**/*.php"
-      - "**/*.js"
-      - "**/*.jsx"
-      - "**/*.ts"
-      - "**/*.tsx"
-      - "**/*.scss"
-      - "**/*.css"
-      - ".themegrill-qa/**"
-      - "tests/e2e/**"
-      - ".github/workflows/qa-pro.yml"
   issue_comment:
     types: [created]
   workflow_dispatch:
 
 jobs:
   pro:
-    # Drafts do not spend metered minutes unless someone asks by comment. Any
-    # other comment stops here; the reusable workflow checks the command again
-    # and also who wrote it.
+    # Any other comment stops here; the reusable workflow checks the command
+    # again and also who wrote it.
     if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.draft == false) ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issue_comment' && startsWith(github.event.comment.body, '@claudegrill suite'))
     uses: ThemeGrill/claudegrill/.github/workflows/pro-suite.yml@main

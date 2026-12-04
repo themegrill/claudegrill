@@ -207,6 +207,21 @@ area tag, on the test's title or on a `test.describe` around it. It only looks
 at the files the PR changed, so an older untagged spec never blocks an unrelated
 PR.
 
+### Who writes specs, and when the suite runs
+
+**QA write specs; developers do not.** QA analyse a change, run
+`/claudegrill:write-spec` with context (or let it ask, or fall back to the
+branch's diff against its base), push the specs to the PR where they are needed,
+and comment `@claudegrill suite`. That comment is the **only** thing that starts
+the suite in CI: opening, reopening or pushing to a PR starts nothing, because
+`suite.yml` and `pro-suite.yml` skip every `pull_request` event in the job's own
+`if`, whatever a caller's `on:` says. The release lead tests the whole product
+against the written specs locally with `pnpm test:e2e`.
+
+So the "a source change with no spec" refusal below is **off by default**, behind
+the `require_spec` input (`default: false`): a developer's PR carrying no spec is
+the normal case. The selectability check on specs a PR *did* change still runs.
+
 ### Refusals are neutral, and can be waived
 
 A PR the spec gate refuses — a source change with no spec, or a changed spec with
@@ -227,11 +242,9 @@ for private members), and a bot never counts. A waived PR runs the suite on
 whatever its diff maps to; only the requirement that the PR carry a spec is
 waived, never the tests themselves. The comment names who waived it.
 
-The label takes effect on the next run. A caller that lists `labeled` in its
-`pull_request.types` (the shipped templates do) re-runs when `qa-waived` is
-applied, and `@claudegrill suite` does the same for any caller. The reusable
-workflows let only `qa-waived` through on `labeled`, so every other label is a
-skipped job and costs nothing.
+The label takes effect on the next run, which is an `@claudegrill suite`
+comment: a `labeled` event is a `pull_request` event, and those no longer start a
+run. The waiver only matters when `require_spec: true` is set.
 
 ---
 
@@ -597,13 +610,12 @@ rewritten, and **committed**:
 {"ts":"2026-08-25T09:12:00Z","branch":"fix/1234-header","jira":null,"issue":1234,"files":["inc/customizer/header.php"],"sha":"<HEAD>","status":"pending"}
 ```
 
-The `spec-guard` hook appends a `pending` record when a session changes product
-source without touching `spec_dir`. `/write-spec` with no arguments drains the
-oldest pending item. `/verify-fix` marks its item `done` when it graduates a
-finding. `pr-qa-review` reads the queue and adds a one-line nudge to its comment.
-
-It is committed rather than gitignored on purpose: the queue being visible in the
-repo is what makes it get drained.
+**Nothing writes to it any more.** The `spec-guard` hook that appended a
+`pending` record is no longer registered, because specs are QA's call and a
+developer's unspecced change is the normal case. `/write-spec` no longer drains
+it: with no context it asks, then falls back to the branch's diff against its
+base. The file and `spec-guard.mjs` stay, so records written before the change
+still read correctly and the hook can be re-registered.
 
 ---
 

@@ -176,19 +176,15 @@ point. If it comes back:
 If the product has no suite and no reproducible path, say plainly that the fix
 is unverified rather than implying otherwise.
 
-## Step 7 — Freeze it as a spec
+## Step 7 — Leave the spec to QA
 
-```
-Skill: write-spec
-```
+**Do not write a spec and do not invoke `write-spec`.** QA decide which changes
+need one: they analyse the change, run `/claudegrill:write-spec` themselves, and
+push the spec to your PR. Writing one here would duplicate or pre-empt that.
 
-A fix that does not become a spec is a bug you have arranged to fix twice. The
-spec must fail against the broken code with an **assertion** failure, not a
-timeout — that is the proof gate, and it is what makes the spec worth its
-runtime.
-
-Skip only when `write-spec` itself declines, and then say which row of its
-mapping table applied.
+Make their step cheap instead. Put the behaviour in the customer's words and the
+area it touches in the PR description (Step 8), so QA can paste it into the
+command as context.
 
 ## Step 8 — Commit, changelog, PR
 

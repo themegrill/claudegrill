@@ -183,7 +183,7 @@ Three rules for choosing:
   most important thing this step can catch.
 - **Read `features_by_area` for the areas you are about to run**, and the
   `scenarios` titles under them. It costs nothing here — you are already reading
-  this JSON — and it is the same lookup Step 6 needs. Knowing which feature spec
+  this JSON — and it is the context Step 6 hands to QA. Knowing which feature spec
   owns the behaviour *before* you verify also tells you which existing scenario
   should have caught this bug and did not, which is itself worth reporting.
 - **If you genuinely cannot map the diff to any area** — a build-config change, a
@@ -305,63 +305,41 @@ Not checked
 That last section is mandatory. An honest list of gaps is more useful than an
 implied claim of total coverage.
 
-## Step 6 — Graduate the finding into the suite
+## Step 6 — Leave the spec to QA, and hand them the context
 
-A verdict that does not become coverage is a verdict you will pay to reach again.
+**Do not write a spec, and do not invoke `write-spec`.** Which changes need a
+regression spec is QA's decision. They analyse the change and run
+`/claudegrill:write-spec` themselves, so a developer running this skill is not
+asked to write one and is not nudged to.
 
-Invoke the `write-spec` skill and hand it the verdict. **Do not hand it a
-filename, and do not assume it will create one.** Coverage in this suite belongs
-to the *feature*, not to the issue number — `CONVENTIONS.md` rule 11 — so what
-`write-spec` does with your finding is decided by a lookup it performs itself:
+What you can do is make QA's step cheaper. Everything you learned in Step 2
+("blast radius") and Step 3.5 (mapping the diff to areas) is context `write-spec`
+would otherwise have to rediscover, so finish the verdict with a block QA can
+paste into the command:
 
 ```
-VERIFIED
-   ↓
-identify the feature            (the behaviour, the area, the knowledge file)
-   ↓
-find the feature's spec         (suite-index.mjs: features_by_area)
-   ↓
-search its scenarios            (by behaviour, not only by tracker key)
-   ↓
-reuse · extend · add · new file  (per its Step 3 decision table)
-   ↓
-prove against broken + fixed code
-   ↓
-record the key in @guards
+Spec context for QA
+  Behaviour   <what a customer would say changed or broke, in their words>
+  Area        <area(s) from the diff, per area_paths>
+  Ran         <the specs you ran, and which passed or failed>
+  Guarded     <the existing scenario that already covers it, or "none found">
+  Verdict     VERIFIED | REGRESSION | INCOMPLETE | CANNOT VERIFY
 ```
 
-- On **VERIFIED** — invoke `write-spec`. The outcome may legitimately be
-  **`no change`**: a scenario already guarding this behaviour, re-proved against
-  the broken code, is the cheapest possible result and counts as graduated.
-- On **REGRESSION** or **INCOMPLETE** — a `test.fixme()` scenario naming the open
-  key, in the feature's existing spec, so it flips green the day it is fixed.
-- On **CANNOT VERIFY** — nothing.
+Say plainly when the verdict is **REGRESSION** or **INCOMPLETE**: those are the
+ones QA will want to guard with a `test.fixme()` scenario naming the open key, so
+it flips green the day it is fixed. On **CANNOT VERIFY** there is nothing to hand
+over.
 
 **The guard is always a Playwright spec in the manifest's `spec_dir`.** Not
 PHPUnit: nothing in this platform runs it, so a `phpunit.xml` pointing at an empty
-or gitignored `tests/phpunit/` is not a gap to fill, and a developer who finds one
-should not conclude the suite wants it. Not a standalone script under
-`tests/manual/` either — the gate and the suite only see files in `spec_dir`, so a
-guard written anywhere else is one CI cannot count. A change with no browser
-surface, pure PHP logic, is still guarded there: a spec whose test runs the PHP in
-a child process and asserts on what it returns. Look in the product's own
-`spec_dir` for one before writing it — user-registration has 21, titled
-`(isolated PHP)`, on `tests/e2e/support/security.ts`.
-
-You already did most of the feature identification in Step 2 ("blast radius") and
-Step 3.5 (mapping the diff to areas). Pass that along — the area you ran, the
-specs you saw pass or fail, and the behaviour in the customer's words — so the
-lookup starts from what you learned rather than repeating it.
-
-Report the **feature, the scenario and the action** (`added` / `updated` /
-`reused` / `new file` / `none`), the branch name, and the proof-gate result (3/3
-against the fixed code, fails against the broken code) in the verdict block. If
-`write-spec` wrote nothing, say which row of its mapping table applied — and if
-the reason was existing coverage, name the scenario that covers it.
-
-If a record in `.themegrill-qa/spec-queue.jsonl` covers this branch, mark it
-`done` by appending an updated record. A `reused` outcome marks it `done` too:
-the queue tracks whether a finding is guarded, not whether a file was added.
+or gitignored `tests/phpunit/` is not a gap to fill. Not a standalone script under
+`tests/manual/` either — the suite only sees files in `spec_dir`, so a guard
+written anywhere else is one CI cannot count. A change with no browser surface,
+pure PHP logic, is still guarded there: a spec whose test runs the PHP in a child
+process and asserts on what it returns. Say so in the hand-over if it applies;
+user-registration has 21 such specs, titled `(isolated PHP)`, on
+`tests/e2e/support/security.ts`.
 
 ## Rules
 
